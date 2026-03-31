@@ -1,0 +1,64 @@
+@page "/people"
+@using System.Net.Http.Json
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+<div class="people-container">
+    <div class="people-header">
+        <button class="back-btn" @onclick='() => Nav.NavigateTo("/chat")'>← Back</button>
+        <h2>📍 @Auth.City ke log</h2>
+    </div>
+
+    @if (loading)
+    {
+        <p class="info-text">Loading...</p>
+    }
+    else if (users.Count == 0)
+    {
+        <p class="info-text">Is area mein koi aur user nahi mila.</p>
+    }
+    else
+    {
+        <div class="user-list">
+            @foreach (var u in users)
+            {
+                <div class="user-card">
+                    <div class="avatar">@u.Username[0].ToString().ToUpper()</div>
+                    <div class="user-info">
+                        <span class="uname">@u.Username</span>
+                        <span class="ucity">📍 @u.City</span>
+                    </div>
+                    <button class="dm-btn" @onclick="() => GoToDm(u.Id, u.Username)">
+                        💬 Message
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    List<UserDto> users = [];
+    bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitAsync();
+        if (!Auth.IsLoggedIn) { Nav.NavigateTo("/login"); return; }
+
+        Http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Auth.Token);
+        try
+        {
+            var result = await Http.GetFromJsonAsync<List<UserDto>>($"api/users/by-city?city={Uri.EscapeDataString(Auth.City!)}");
+            if (result is not null) users = result;
+        }
+        catch { }
+        loading = false;
+    }
+
+    record UserDto(int Id, string Username, string City);
+
+    void GoToDm(int id, string name) => Nav.NavigateTo($"/dm/{id}/{name}");
+}

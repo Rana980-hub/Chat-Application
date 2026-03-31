@@ -1,0 +1,39 @@
+@page "/login"
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<div class="auth-box">
+    <h2>Login</h2>
+
+    @if (error is not null)
+    {
+        <p class="error">@error</p>
+    }
+
+    <input @bind="username" @bind:event="oninput" placeholder="Username" disabled="@loading" />
+    <input @bind="password" @bind:event="oninput" type="password" placeholder="Password" disabled="@loading" />
+    <button @onclick="DoLogin" disabled="@loading">
+        @(loading ? "Logging in..." : "Login")
+    </button>
+    <p>No account? <a href="/register">Register</a></p>
+</div>
+
+@code {
+    string username = "", password = "";
+    string? error;
+    bool loading;
+
+    async Task DoLogin()
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            error = "Username aur password dono bharo.";
+            return;
+        }
+        loading = true;
+        error = null;
+        error = await Auth.LoginAsync(username, password);
+        loading = false;
+        if (error is null) Nav.NavigateTo("/chat");
+    }
+}

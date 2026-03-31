@@ -1,0 +1,11 @@
+@page "/"
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitAsync();
+        Nav.NavigateTo(Auth.IsLoggedIn ? "/chat" : "/login");
+    }
+}

@@ -1,0 +1,45 @@
+@page "/register"
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<div class="auth-box">
+    <h2>Account Banao</h2>
+
+    @if (error is not null)
+    {
+        <p class="error">@error</p>
+    }
+    @if (success)
+    {
+        <p class="success">✅ Account ban gaya! <a href="/login">Login karo</a></p>
+    }
+    else
+    {
+        <input @bind="username" @bind:event="oninput" placeholder="Username" disabled="@loading" />
+        <input @bind="password" @bind:event="oninput" type="password" placeholder="Password" disabled="@loading" />
+        <input @bind="city" @bind:event="oninput" placeholder="Apna shehar / area (e.g. Lahore)" disabled="@loading" />
+        <button @onclick="DoRegister" disabled="@loading">
+            @(loading ? "Creating..." : "Register")
+        </button>
+        <p>Pehle se account hai? <a href="/login">Login karo</a></p>
+    }
+</div>
+
+@code {
+    string username = "", password = "", city = "";
+    string? error;
+    bool success, loading;
+
+    async Task DoRegister()
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(city))
+        {
+            error = "Sab fields bharo.";
+            return;
+        }
+        loading = true; error = null;
+        error = await Auth.RegisterAsync(username, password, city);
+        loading = false;
+        if (error is null) success = true;
+    }
+}

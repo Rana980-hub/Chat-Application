@@ -1,0 +1,93 @@
+@page "/chat"
+@using Microsoft.AspNetCore.SignalR.Client
+@using System.Net.Http.Json
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject HttpClient Http
+@implements IAsyncDisposable
+
+<div class="chat-container">
+    <div class="chat-header">
+        <span>💬 Group Chat — <strong>@Auth.Username</strong> <small>(📍@Auth.City)</small></span>
+        <div style="display:flex;gap:0.5rem">
+            <button @onclick='() => Nav.NavigateTo("/people")'>👥 People</button>
+            <button @onclick="Logout">Logout</button>
+        </div>
+    </div>
+
+    <div class="chat-messages">
+        @foreach (var m in messages)
+        {
+            <div class="msg @(m.Username == Auth.Username ? "mine" : "theirs")">
+                <span class="msg-user">@m.Username</span>
+                <span class="msg-text">@m.Content</span>
+                <span class="msg-time">@m.SentAt.ToLocalTime().ToString("HH:mm")</span>
+            </div>
+        }
+    </div>
+
+    <div class="chat-input">
+        <input @bind="input" @bind:event="oninput" @onkeydown="OnKey" placeholder="Type a message..." />
+        <button @onclick="Send">Send</button>
+    </div>
+</div>
+
+@code {
+    HubConnection? hub;
+    List<ChatMessage> messages = [];
+    string input = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitAsync();
+        if (!Auth.IsLoggedIn) { Nav.NavigateTo("/login"); return; }
+
+        Http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Auth.Token);
+
+        try
+        {
+            var history = await Http.GetFromJsonAsync<List<ChatMessage>>("api/messages");
+            if (history is not null) messages = history;
+        }
+        catch { }
+
+        hub = new HubConnectionBuilder()
+            .WithUrl($"http://localhost:5247/hubs/chat?access_token={Auth.Token}")
+            .WithAutomaticReconnect()
+            .Build();
+
+        hub.On<string, string, DateTime>("ReceiveMessage", (user, content, time) =>
+        {
+            messages.Add(new ChatMessage(user, content, time));
+            InvokeAsync(StateHasChanged);
+        });
+
+        await hub.StartAsync();
+    }
+
+    async Task Send()
+    {
+        if (string.IsNullOrWhiteSpace(input) || hub is null) return;
+        await hub.SendAsync("SendMessage", input);
+        input = "";
+    }
+
+    async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Send();
+    }
+
+    async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null) await hub.DisposeAsync();
+    }
+
+    record ChatMessage(string Username, string Content, DateTime SentAt);
+}
